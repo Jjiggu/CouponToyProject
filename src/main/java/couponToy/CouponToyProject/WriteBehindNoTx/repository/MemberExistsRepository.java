@@ -47,7 +47,8 @@ public interface MemberExistsRepository extends Repository<Member, Long> {
      *
      * 이 방법이 통하는 조건: 부르는 쪽에 트랜잭션이 없어야 한다.
      *   지금은 LabService.issue() → WriteBehindNoTxIssueService.issue() → 여기 순서로 오고, 앞의 둘에는 @Transactional 이 없다.
-     *   OSIV(open-in-view)도 꺼져 있어(application.yml) 요청 전체를 감싸는 영속성 컨텍스트나 트랜잭션도 없다.
+     *   OSIV(open-in-view)도 꺼져 있어(application.yml) 요청 전체를 감싸는 영속성 컨텍스트도 없다.
+     *   OSIV 는 트랜잭션을 열지 않으므로 켜도 설정 문장은 나가지 않는다. 대신 여기서 잡은 커넥션을 요청이 끝날 때까지 쥔다.
      *   누가 바깥에 @Transactional 을 붙이면 SUPPORTS 는 그 트랜잭션에 참여하고, 설정 문장은 바깥 트랜잭션 몫으로 다시 나간다.
      */
     @Transactional(readOnly = true, propagation = Propagation.SUPPORTS)
