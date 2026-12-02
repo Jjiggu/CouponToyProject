@@ -30,7 +30,7 @@ SET autocommit=0 → SET SESSION TRANSACTION READ ONLY → SELECT COUNT(*) ... �
 long countByMemberId(@Param("memberId") Long memberId);
 ```
 
-- `SUPPORTS`: 부르는 쪽에 트랜잭션이 있으면 참여하고, 없으면 트랜잭션 없이 실행한다. `LabService.issue()` 에는 트랜잭션이 없고 OSIV 도 꺼져 있어(`open-in-view: false`) 자동 커밋 연결에서 SELECT 하나만 나간다
+- `SUPPORTS`: 부르는 쪽에 트랜잭션이 있으면 참여하고, 없으면 트랜잭션 없이 실행한다. `LabService.issue()` 에는 트랜잭션이 없어 자동 커밋 연결에서 SELECT 하나만 나간다
 - 글과 같이 `NOT_SUPPORTED`(바깥 트랜잭션을 멈추고 연결을 하나 더 쓸 수 있음), `NEVER`(바깥 트랜잭션이 있으면 예외)는 쓰지 않았다
 - SQL 모양은 9단계 `existsById` 와 같은 COUNT 다. 두 단계의 차이는 트랜잭션 설정 문장뿐이다
 
@@ -105,7 +105,7 @@ CONFIGS=wb10 ROUNDS=2 WARM_RATE=200 RATES="1600 4600 4800 5000 5200 5400" perfor
 ## 5. 보장 범위와 해결하지 못한 문제
 
 - 정합성 보장은 9단계와 같다. 바꾼 것은 회원 확인 쿼리의 트랜잭션뿐이다. 10단계 측정 23번(탐색 10, 쿼리별 CPU 1, 본 측정 12. 준비 단계에서 끝난 7000 제외) 모두 정합성 기준(회원당 한 번, 재고 이하, Redis 지급 처리 = DB 행)이 지켜졌다
-- **SUPPORTS 는 부르는 쪽에 트랜잭션이 없을 때만 효과가 있다.** 나중에 `LabService.issue()` 나 그 위에 `@Transactional` 이 붙거나 OSIV 를 켜면, 회원 확인이 그 트랜잭션에 참여해 설정 문장이 다시 나간다. 코드로 막아 두지 않았고 테스트도 이 경우를 잡지 못한다(문장 카운터 비교는 `countByMemberId` 를 바깥 트랜잭션 없이 직접 부른다)
+- **SUPPORTS 는 부르는 쪽에 트랜잭션이 없을 때만 효과가 있다.** 나중에 `LabService.issue()` 나 그 위에 `@Transactional` 이 붙으면, 회원 확인이 그 트랜잭션에 참여해 설정 문장이 다시 나간다. 코드로 막아 두지 않았고 테스트도 이 경우를 잡지 못한다(문장 카운터 비교는 `countByMemberId` 를 바깥 트랜잭션 없이 직접 부른다). OSIV 는 트랜잭션을 열지 않아 켜도 설정 문장은 나가지 않는다. 대신 회원 확인에서 잡은 연결을 요청이 끝날 때까지(Redis 호출, 응답 쓰기 동안에도) 쥐고 있다
 - 트랜잭션 없이 실행하므로 `readOnly = true` 의 효과(Hibernate 의 읽기 전용 최적화 등)는 없다. 이 COUNT 쿼리에는 필요 없다
 - MySQL CPU 가 차면 적재가 뒤처진다(4절). 막을 장치(접수 속도 제한, 적재 지연 감시)는 없다
 - 결과 API 가 지급 10만 건을 넘으면 느려져(명단 비교에 List.contains), 표의 "확정까지" 시간이 실제보다 길게 잡혔다. 기존 코드라 고치지 않았다
